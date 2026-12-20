@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VELA — AI Agent</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Naskh Arabic', 'system-ui', 'sans-serif'],
+            urdu: ['Noto Naskh Arabic', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Google Fonts: Inter & Noto Naskh Arabic (for crisp Urdu RTL) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Marked.js for Markdown rendering -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- Leaflet CSS & JS for Maps -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: 'Inter', 'Noto Naskh Arabic', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.55); }
+
+    /* Markdown & Urdu RTL Typography */
+    .prose-vela {
+      line-height: 1.75;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+    }
+    .prose-vela p,
+    .prose-vela li,
+    .prose-vela h1,
+    .prose-vela h2,
+    .prose-vela h3,
+    .prose-vela h4,
+    .prose-vela blockquote {
+      unicode-bidi: plaintext;
+    }
+    .prose-vela p { margin-bottom: 0.75rem; }
+    .prose-vela p:last-child { margin-bottom: 0; }
+    .prose-vela h1 { font-size: 1.35rem; font-weight: 700; margin: 1rem 0 0.5rem; }
+    .prose-vela h2 { font-size: 1.15rem; font-weight: 600; margin: 0.9rem 0 0.45rem; }
+    .prose-vela h3 { font-size: 1.02rem; font-weight: 600; margin: 0.75rem 0 0.35rem; }
+    .prose-vela ul { list-style-type: disc; padding-inline-start: 1.4rem; margin-bottom: 0.75rem; }
+    .prose-vela ol { list-style-type: decimal; padding-inline-start: 1.4rem; margin-bottom: 0.75rem; }
+    .prose-vela li { margin-bottom: 0.3rem; }
+    .prose-vela a { color: #2563eb; text-decoration: underline; }
+    .dark .prose-vela a { color: #60a5fa; }
+    .prose-vela code:not(pre code) {
+      background: rgba(148, 163, 184, 0.18);
+      padding: 0.12rem 0.38rem;
+      border-radius: 0.375rem;
+      font-size: 0.87em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .prose-vela pre {
+      position: relative;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 1rem;
+      border-radius: 0.75rem;
+      overflow-x: auto;
+      margin: 0.75rem 0;
+      direction: ltr;
+      text-align: left;
+      font-size: 0.86rem;
+    }
+    .prose-vela blockquote {
+      border-inline-start: 3px solid #cbd5e1;
+      padding-inline-start: 0.9rem;
+      color: #64748b;
+      margin: 0.75rem 0;
+    }
+
+    /* Typing dots animation */
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+    .typing-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: currentColor;
+      animation: bounceDot 1.2s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+
+    /* Keep Leaflet map below modals */
+    .leaflet-pane, .leaflet-top, .leaflet-bottom { z-index: 10 !important; }
+  </style>
+</head>
+<body class="bg-white dark:bg-[#171717] text-gray-900 dark:text-gray-100 h-screen w-screen overflow-hidden flex">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-black/40 z-30 hidden md:hidden backdrop-blur-[1px]"></div>
+
+  <!-- ==================== LEFT SIDEBAR ==================== -->
+  <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-[264px] shrink-0 bg-[#f9f9f9] dark:bg-[#111111] border-r border-gray-200/80 dark:border-gray-800 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-200 ease-out">
+    <!-- Sidebar Header -->
+    <div class="h-14 px-4 flex items-center justify-between shrink-0">
+      <button onclick="switchView('chat'); startNewChat();" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-8 h-8 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center shadow-sm">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5l8 14L20 5" />
+            <circle cx="12" cy="9" r="1.5" fill="currentColor" />
+          </svg>
+        </div>
+        <span class="text-[17px] font-bold tracking-tight text-gray-900 dark:text-white">VELA</span>
+      </button>
+      <div class="flex items-center gap-1">
+        <button onclick="openSearchChatsModal()" title="Search chats" class="p-2 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/70 dark:hover:bg-gray-800 transition">
+          <i data-lucide="search" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleMobileSidebar(false)" title="Close sidebar" class="md:hidden p-2 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200/70 dark:hover:bg-gray-800 transition">
+          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Navigation -->
+    <nav class="px-2.5 space-y-0.5 shrink-0">
+      <button id="nav-chat" onclick="switchView('chat'); startNewChat();" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800/80 transition">
+        <i data-lucide="square-pen" class="w-4 h-4 shrink-0"></i>
+        <span>New chat</span>
+      </button>
+      <button id="nav-images" onclick="switchView('images')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800/80 transition">
+        <i data-lucide="image" class="w-4 h-4 shrink-0"></i>
+        <span>Images</span>
+      </button>
+      <button id="nav-library" onclick="switchView('library')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800/80 transition">
+        <i data-lucide="library" class="w-4 h-4 shrink-0"></i>
+        <span>Library</span>
+      </button>
+      <button id="nav-plugins" onclick="switchView('plugins')" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800/80 transition">
+        <span class="flex items-center gap-3">
+          <i data-lucide="blocks" class="w-4 h-4 shrink-0"></i>
+          <span>Plugins</span>
+        </span>
+        <span id="sidebar-plugins-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-300">0</span>
+      </button>
+
+      <!-- More Dropdown (Scheduled + Maps) -->
+      <div>
+        <button id="nav-more" onclick="toggleMoreMenu()" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-800/80 transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
+            <span>More</span>
+          </span>
+          <i id="more-chevron" data-lucide="chevron-down" class="w-4 h-4 text-gray-400 transition-transform duration-200"></i>
+        </button>
+        <div id="more-submenu" class="hidden pl-4 mt-0.5 space-y-0.5">
+          <button id="nav-scheduled" onclick="switchView('scheduled')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800/80 transition">
+            <i data-lucide="clock" class="w-4 h-4 shrink-0"></i>
+            <span>Scheduled</span>
+          </button>
+          <button id="nav-maps" onclick="switchView('maps')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200/70 dark:hover:bg-gray-800/80 transition">
+            <i data-lucide="map-pin" class="w-4 h-4 shrink-0"></i>
+            <span>Maps</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Scrollable Projects & Recents -->
+    <div class="flex-1 overflow-y-auto px-3 mt-4 space-y-5">
+      <!-- Projects -->
+      <div>
+        <div class="flex items-center justify-between px-2 mb-1.5">
+          <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Projects</span>
+          <button onclick="openProjectModal()" title="New project" class="p-1 rounded-md text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/60 dark:hover:bg-gray-800 transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div id="projects-list" class="space-y-0.5"></div>
+      </div>
+
+      <!-- Recents -->
+      <div>
+        <div class="flex items-center justify-between px-2 mb-1.5">
+          <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Recents</span>
+        </div>
+        <div id="recents-list" class="space-y-0.5"></div>
+      </div>
+    </div>
+
+    <!-- User Profile Footer -->
+    <div class="p-3 border-t border-gray-200/80 dark:border-gray-800 shrink-0">
+      <div class="flex items-center justify-between px-2 py-1.5 rounded-xl hover:bg-gray-200/60 dark:hover:bg-gray-800/70 transition">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center shrink-0">MR</div>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-gray-900 dark:text-white truncate">MUHAMMAD RAZA</p>
+            <p class="text-[11px] text-gray-500 dark:text-gray-400">Founder · Free</p>
+          </div>
+        </div>
+        <button onclick="toggleTheme()" title="Toggle dark mode" class="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 transition">
+          <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 flex flex-col min-w-0 h-full bg-white dark:bg-[#171717] relative">
+    <!-- Top Header Bar -->
+    <header class="h-14 px-4 sm:px-6 border-b border-gray-100 dark:border-gray-800/80 flex items-center justify-between shrink-0 bg-white/90 dark:bg-[#171717]/90 backdrop-blur-sm z-20">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button onclick="toggleMobileSidebar(true)" class="md:hidden p-2 -ml-2 rounded-xl text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <h1 id="topbar-title" class="text-sm sm:text-base font-semibold text-gray-900 dark:text-white truncate">VELA</h1>
+        <span id="topbar-engine-pill" class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span>Auto</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openApiSettingsModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+          <span>API Keys</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== VIEW 1: CHAT ==================== -->
+    <section id="view-chat" class="app-view flex-1 flex flex-col min-h-0 relative">
+      <!-- Chat Messages Scroll Container -->
+      <div id="chat-scroll-area" class="flex-1 overflow-y-auto px-4 sm:px-6 py-6">
+        <!-- Empty State -->
+        <div id="chat-empty-state" class="max-w-2xl mx-auto h-full flex flex-col items-center justify-center text-center py-10">
+          <div class="w-12 h-12 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center mb-5 shadow-md">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 5l8 14L20 5" />
+              <circle cx="12" cy="9" r="1.5" fill="currentColor" />
+            </svg>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-semibold tracking-tight text-gray-900 dark:text-white mb-6">Ready when you are.</h2>
+
+          <!-- Centered Multi-AI Mode Pills -->
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button data-mode="auto" onclick="setAiMode('auto')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Auto</span>
+            </button>
+            <button data-mode="chat" onclick="setAiMode('chat')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+              <span>Chat (GPT)</span>
+            </button>
+            <button data-mode="research" onclick="setAiMode('research')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+              <span>Research</span>
+            </button>
+            <button data-mode="image" onclick="setAiMode('image')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+              <span>Image</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Messages List -->
+        <div id="chat-messages" class="hidden max-w-3xl mx-auto space-y-6 pb-6"></div>
+      </div>
+
+      <!-- Chat Composer Area -->
+      <div class="px-4 sm:px-6 pb-4 pt-2 bg-gradient-to-t from-white via-white to-transparent dark:from-[#171717] dark:via-[#171717] shrink-0">
+        <div class="max-w-3xl mx-auto">
+          <!-- Multi-AI Mode Switcher Pills (Shown during active chat) -->
+          <div id="composer-mode-bar" class="hidden flex-wrap items-center gap-1.5 mb-2.5">
+            <button data-mode="auto" onclick="setAiMode('auto')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Auto</span>
+            </button>
+            <button data-mode="chat" onclick="setAiMode('chat')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+              <span>Chat (GPT)</span>
+            </button>
+            <button data-mode="research" onclick="setAiMode('research')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+              <span>Research</span>
+            </button>
+            <button data-mode="image" onclick="setAiMode('image')" class="ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition">
+              <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+              <span>Image</span>
+            </button>
+          </div>
+
+          <!-- Attachment Preview Chip -->
+          <div id="chat-attachment-preview" class="hidden mb-2 flex items-center gap-2.5 p-2 rounded-2xl bg-gray-100 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700 w-fit max-w-full">
+            <img id="chat-attachment-thumb" class="hidden w-10 h-10 rounded-xl object-cover" alt="Attachment" />
+            <div class="min-w-0">
+              <p id="chat-attachment-name" class="text-xs font-medium text-gray-800 dark:text-gray-200 truncate max-w-[200px]"></p>
+              <p class="text-[10px] text-gray-500">Attached to message</p>
+            </div>
+            <button onclick="clearChatAttachment()" class="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- Input Pill Box -->
+          <div class="rounded-[26px] border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#212121] shadow-sm focus-within:border-gray-400 dark:focus-within:border-gray-500 transition px-3 py-2 flex items-end gap-2">
+            <!-- Attach File -->
+            <input type="file" id="chat-file-input" class="hidden" accept="image/*,.txt,.md,.json,.csv,.js,.py,.html,.css" onchange="handleChatFileSelect(event)" />
+            <button onclick="document.getElementById('chat-file-input').click()" title="Attach photo or file" class="p-2 rounded-full text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition shrink-0">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+
+            <!-- Textarea -->
+            <textarea id="chat-input" dir="auto" rows="1" placeholder="Ask VELA anything..." onkeydown="handleChatKeydown(event)" oninput="autoResizeTextarea(this)" class="flex-1 bg-transparent resize-none border-0 focus:ring-0 focus:outline-none text-sm sm:text-[15px] text-gray-900 dark:text-gray-100 placeholder-gray-400 py-2 max-h-40 leading-relaxed"></textarea>
+
+            <!-- Right Controls: Think, Mic, Send -->
+            <div class="flex items-center gap-1.5 shrink-0 pb-0.5">
+              <button id="think-toggle-btn" onclick="toggleThinkMode()" title="Deep Thinking Mode" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                <i data-lucide="brain" class="w-3.5 h-3.5"></i>
+                <span class="hidden sm:inline">Think</span>
+              </button>
+              <button id="chat-mic-btn" onclick="startVoiceInput('chat-input', 'chat-mic-btn')" title="Voice input" class="p-2 rounded-full text-gray-500 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                <i data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+              <button id="chat-send-btn" onclick="sendChatMessage()" title="Send message" class="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition shadow-sm disabled:opacity-40">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-center text-gray-400 mt-2">VELA is AI and can make mistakes.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: IMAGES STUDIO ==================== -->
+    <section id="view-images" class="app-view hidden flex-1 flex flex-col min-h-0 relative">
+      <div class="flex-1 overflow-y-auto px-4 sm:px-8 py-6 pb-32">
+        <div class="max-w-6xl mx-auto">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Images</h2>
+              <p class="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Create visuals with VELA Image Studio</p>
+            </div>
+            <div class="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-full w-fit">
+              <button data-imgtab="trending" onclick="setImagesTab('trending')" class="img-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">Trending</button>
+              <button data-imgtab="templates" onclick="setImagesTab('templates')" class="img-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">Templates</button>
+              <button data-imgtab="mine" onclick="setImagesTab('mine')" class="img-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">My images</button>
+            </div>
+          </div>
+
+          <!-- Generating Status Banner -->
+          <div id="images-loading-banner" class="hidden mb-6 p-4 rounded-2xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/70 dark:bg-blue-950/30 flex items-center gap-3">
+            <div class="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin shrink-0"></div>
+            <p class="text-sm font-medium text-blue-800 dark:text-blue-300">VELA is creating your image...</p>
+          </div>
+
+          <!-- Images Grid -->
+          <div id="images-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+        </div>
+      </div>
+
+      <!-- Floating Prompt Bar -->
+      <div class="absolute bottom-4 left-0 right-0 px-4 sm:px-8 pointer-events-none">
+        <div class="max-w-2xl mx-auto pointer-events-auto rounded-full border border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-[#212121]/95 backdrop-blur-md shadow-lg px-3 py-2 flex items-center gap-2">
+          <button onclick="document.getElementById('images-prompt-input').focus()" class="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+          </button>
+          <input id="images-prompt-input" dir="auto" type="text" placeholder="Describe a new image..." onkeydown="if(event.key==='Enter') generateStudioImage()" class="flex-1 bg-transparent border-0 focus:outline-none text-sm text-gray-900 dark:text-white placeholder-gray-400" />
+          <button id="images-think-btn" onclick="toggleThinkMode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+            <i data-lucide="brain" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Think</span>
+          </button>
+          <button id="images-mic-btn" onclick="startVoiceInput('images-prompt-input', 'images-mic-btn')" class="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+            <i data-lucide="mic" class="w-4 h-4"></i>
+          </button>
+          <button onclick="generateStudioImage()" class="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition shadow-sm">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: LIBRARY ==================== -->
+    <section id="view-library" class="app-view hidden flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Library</h2>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- View Toggle -->
+            <div class="flex items-center bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
+              <button id="lib-view-grid" onclick="setLibraryLayout('grid')" class="p-1.5 rounded-lg bg-white dark:bg-gray-700 shadow-sm text-gray-900 dark:text-white">
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+              </button>
+              <button id="lib-view-list" onclick="setLibraryLayout('list')" class="p-1.5 rounded-lg text-gray-500 hover:text-gray-900 dark:hover:text-white">
+                <i data-lucide="list" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <!-- Search -->
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="library-search" oninput="renderLibrary()" type="text" placeholder="Search library" class="pl-9 pr-4 py-2 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#212121] text-sm focus:outline-none focus:border-gray-400 w-44 sm:w-56" />
+            </div>
+
+            <!-- Upload / New Note -->
+            <input type="file" id="library-upload-input" class="hidden" accept="image/*" onchange="handleLibraryUpload(event)" />
+            <button onclick="document.getElementById('library-upload-input').click()" class="px-3.5 py-2 rounded-full border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+              Upload
+            </button>
+            <button onclick="openNewNoteModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold hover:opacity-90 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>New note</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-6">
+          <button data-libtab="all" onclick="setLibraryTab('all')" class="lib-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">All</button>
+          <button data-libtab="favorites" onclick="setLibraryTab('favorites')" class="lib-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">Favorites</button>
+          <button data-libtab="images" onclick="setLibraryTab('images')" class="lib-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">Images</button>
+          <button data-libtab="notes" onclick="setLibraryTab('notes')" class="lib-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">Notes</button>
+        </div>
+
+        <div id="library-container"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: PLUGINS ==================== -->
+    <section id="view-plugins" class="app-view hidden flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Plugins</h2>
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 sm:flex-initial">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="plugins-search" oninput="renderPlugins()" type="text" placeholder="Search plugins" class="pl-9 pr-4 py-2 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#212121] text-sm focus:outline-none focus:border-gray-400 w-full sm:w-56" />
+            </div>
+            <button onclick="openAddPluginModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold hover:opacity-90 transition shrink-0">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between border-b border-gray-100 dark:border-gray-800 pb-3 mb-6">
+          <div class="flex items-center gap-2">
+            <button data-plugtab="plugins" onclick="setPluginsTab('plugins')" class="plug-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">Plugins</button>
+            <button data-plugtab="skills" onclick="setPluginsTab('skills')" class="plug-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition">Skills</button>
+          </div>
+          <button id="plugins-manage-btn" onclick="toggleManagePlugins()" class="text-xs font-medium text-gray-500 hover:text-gray-900 dark:hover:text-white transition">
+            Manage connected
+          </button>
+        </div>
+
+        <div id="plugins-content" class="space-y-8"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: SCHEDULED ==================== -->
+    <section id="view-scheduled" class="app-view hidden flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Scheduled</h2>
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 sm:flex-initial">
+              <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="scheduled-search" oninput="renderScheduled()" type="text" placeholder="Search tasks" class="pl-9 pr-4 py-2 rounded-full border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#212121] text-sm focus:outline-none focus:border-gray-400 w-full sm:w-52" />
+            </div>
+            <button onclick="openScheduledModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold hover:opacity-90 transition shrink-0">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border border-gray-200/80 dark:border-gray-800 overflow-hidden bg-white dark:bg-[#1c1c1c]">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-gray-100 dark:border-gray-800 text-xs text-gray-400 font-medium">
+                  <th class="py-3.5 px-5">Task</th>
+                  <th class="py-3.5 px-4">Next run</th>
+                  <th class="py-3.5 px-4">Scheduled</th>
+                  <th class="py-3.5 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="scheduled-tbody" class="divide-y divide-gray-100 dark:divide-gray-800 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: MAPS ==================== -->
+    <section id="view-maps" class="app-view hidden flex-1 overflow-y-auto px-4 sm:px-8 py-6">
+      <div class="max-w-4xl mx-auto space-y-5">
+        <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Maps</h2>
+
+        <!-- Maps Search Box -->
+        <div class="rounded-3xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#212121] p-3 shadow-sm">
+          <input id="maps-query-input" dir="auto" type="text" placeholder="Ask VELA what's nearby (e.g., best cafes, restaurants, parks)..." onkeydown="if(event.key==='Enter') searchNearbyPlaces()" class="w-full bg-transparent border-0 focus:outline-none text-sm sm:text-[15px] px-2 py-2 text-gray-900 dark:text-white placeholder-gray-400" />
+          <div class="flex items-center justify-between pt-2 px-1">
+            <button onclick="requestUserLocation()" class="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-900 dark:hover:text-white px-2.5 py-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5"></i>
+              <span id="maps-location-label">Tirur, Kerala</span>
+            </button>
+            <div class="flex items-center gap-1.5">
+              <button id="maps-mic-btn" onclick="startVoiceInput('maps-query-input', 'maps-mic-btn')" class="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                <i data-lucide="mic" class="w-4 h-4"></i>
+              </button>
+              <button onclick="searchNearbyPlaces()" class="w-9 h-9 rounded-full bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center transition shadow-sm">
+                <i data-lucide="arrow-up" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Location Banner -->
+        <div id="maps-location-banner" class="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/80 dark:bg-[#1e1e1e] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-semibold text-gray-900 dark:text-white">Get better place recommendations on VELA</p>
+            <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Share your location to get nearby places, cafes, and landmarks around you.</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="requestUserLocation()" class="px-3.5 py-1.5 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-700 transition">Share location</button>
+            <button onclick="document.getElementById('maps-location-banner').classList.add('hidden')" class="px-3 py-1.5 text-xs text-gray-500 hover:text-gray-800 dark:hover:text-gray-200">Not now</button>
+          </div>
+        </div>
+
+        <!-- Leaflet Map -->
+        <div class="rounded-3xl overflow-hidden border border-gray-200 dark:border-gray-800 shadow-sm h-[340px] relative bg-gray-100 dark:bg-gray-900">
+          <div id="vela-map" class="w-full h-full"></div>
+          <div id="maps-loading" class="hidden absolute inset-0 bg-white/70 dark:bg-black/60 backdrop-blur-[2px] z-20 flex items-center justify-center">
+            <div class="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white dark:bg-gray-900 shadow-md text-xs font-medium">
+              <div class="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+              <span>Finding places nearby...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Places Results Cards -->
+        <div id="maps-results" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-6"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS & TOAST ==================== -->
+
+  <!-- Generic Modal Backdrop -->
+  <div id="modal-overlay" onclick="if(event.target===this) closeModal()" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div id="modal-box" class="bg-white dark:bg-[#1f1f1f] border border-gray-200 dark:border-gray-800 rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
+        <h3 id="modal-title" class="text-base font-semibold text-gray-900 dark:text-white">Modal</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-full text-gray-400 hover:text-gray-800 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 max-h-[75vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal for Images -->
+  <div id="lightbox-overlay" onclick="if(event.target===this) closeLightbox()" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="max-w-3xl w-full bg-white dark:bg-[#1b1b1b] rounded-3xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-gray-800">
+        <p id="lightbox-caption" class="text-sm font-medium text-gray-900 dark:text-white truncate pr-4"></p>
+        <div class="flex items-center gap-2 shrink-0">
+          <a id="lightbox-download" download="vela-image.png" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold hover:opacity-90">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download</span>
+          </a>
+          <button onclick="closeLightbox()" class="p-1.5 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div class="bg-gray-100 dark:bg-black flex items-center justify-center max-h-[72vh] overflow-hidden">
+        <img id="lightbox-img" class="max-h-[72vh] w-auto object-contain" alt="Preview" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-2xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-medium shadow-xl">
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 1. DEFAULT DATA & STATE
+    // =========================================================================
+    const DEFAULT_PLUGINS = [
+      // Popular (No Gmail!)
+      { id: 'gdrive', name: 'Google Drive', desc: 'Drive, Docs, Sheets or Slides', category: 'popular', type: 'plugins', connected: true, color: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400', icon: 'hard-drive' },
+      { id: 'gcal', name: 'Google Calendar', desc: 'Manage Google Calendar events', category: 'popular', type: 'plugins', connected: true, color: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400', icon: 'calendar' },
+      { id: 'github', name: 'GitHub', desc: 'Triage PRs, issues, CI, and publish flows', category: 'popular', type: 'plugins', connected: true, color: 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200', icon: 'github' },
+      { id: 'health', name: 'Health', desc: 'Explore your health data', category: 'popular', type: 'plugins', connected: true, color: 'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400', icon: 'heart-pulse' },
+      { id: 'outlook', name: 'Outlook Email', desc: 'Triage Outlook inboxes', category: 'popular', type: 'plugins', connected: false, color: 'bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400', icon: 'inbox' },
+      { id: 'yt-summarizer', name: 'YouTube Summarizer', desc: 'Summarize videos & extract key points', category: 'popular', type: 'plugins', connected: true, color: 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400', icon: 'youtube' },
+      // New & Noteworthy
+      { id: 'pdf-reader', name: 'PDF & Doc Reader', desc: 'Read, summarize, and translate documents', category: 'new', type: 'plugins', connected: true, color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400', icon: 'file-text' },
+      { id: 'canva-poster', name: 'Poster & Thumbnail Studio', desc: 'Design posters, banners & thumbnails', category: 'new', type: 'plugins', connected: false, color: 'bg-pink-50 text-pink-600 dark:bg-pink-900/30 dark:text-pink-400', icon: 'palette' },
+      { id: 'shop', name: 'Shop', desc: 'Shop millions of stores', category: 'new', type: 'plugins', connected: false, color: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400', icon: 'shopping-bag' },
+      { id: 'expedia', name: 'Expedia', desc: 'Plan travel, flights & hotels', category: 'new', type: 'plugins', connected: false, color: 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400', icon: 'plane' },
+      { id: 'booking', name: 'Booking.com', desc: 'Find all best stays and more', category: 'new', type: 'plugins', connected: false, color: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300', icon: 'bed-double' },
+      { id: 'icloud-mail', name: 'iCloud Mail', desc: 'Read and manage iCloud email', category: 'new', type: 'plugins', connected: false, color: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400', icon: 'cloud' },
+      { id: 'icloud-cal', name: 'iCloud Calendar', desc: 'Read and manage iCloud events', category: 'new', type: 'plugins', connected: false, color: 'bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400', icon: 'calendar-days' },
+      { id: 'elevenlabs', name: 'ElevenLabs', desc: 'Voice agents and media', category: 'new', type: 'plugins', connected: false, color: 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400', icon: 'audio-waveform' },
+      // Skills
+      { id: 'skill-code', name: 'Code Architect', desc: 'Full-stack code review & refactoring', category: 'popular', type: 'skills', connected: true, color: 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400', icon: 'code-2' },
+      { id: 'skill-urdu', name: 'Urdu & Hindi Translator Pro', desc: 'Pure Urdu & Hindi translation & grammar', category: 'popular', type: 'skills', connected: true, color: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400', icon: 'languages' },
+      { id: 'skill-social', name: 'WhatsApp & Social Writer', desc: 'Captions, scripts, and quick messages', category: 'popular', type: 'skills', connected: true, color: 'bg-green-50 text-green-600 dark:bg-green-900/30 dark:text-green-400', icon: 'message-circle' },
+      { id: 'skill-writer', name: 'Editorial Polish', desc: 'Tone, grammar, and clarity enhancement', category: 'popular', type: 'skills', connected: false, color: 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400', icon: 'feather' }
+    ];
+
+    const DEFAULT_SCHEDULED = [
+      { id: 'sch-1', title: 'Daily English Practice', prompt: 'Give me a short 5-minute daily English vocabulary and conversation practice with 3 new words and example sentences.', nextRun: 'Paused', schedule: 'Daily', active: false }
+    ];
+
+    const IMAGE_TEMPLATES = [
+      { title: 'Neon Cyber City', tag: 'trending', gradient: 'from-fuchsia-600 via-purple-600 to-indigo-700', emoji: '🌃', prompt: 'Ultra-detailed cyberpunk street at night with glowing neon reflections on wet asphalt, cinematic 8k photography' },
+      { title: 'Vintage 80s Portrait', tag: 'trending', gradient: 'from-rose-500 via-pink-500 to-amber-500', emoji: '🕶️', prompt: 'Retro 1980s editorial fashion portrait, warm film grain, pastel studio backdrop, sharp focus' },
+      { title: 'Movie Poster', tag: 'templates', gradient: 'from-amber-500 via-orange-500 to-red-600', emoji: '🎬', prompt: 'Vibrant indie cinema movie poster of a coastal road trip at golden hour, bold vintage typography' },
+      { title: 'Anime Reaction Sticker', tag: 'trending', gradient: 'from-pink-400 via-rose-400 to-orange-300', emoji: '✨', prompt: 'Cute expressive anime character sticker with sparkling eyes, clean vector cel-shading, white border' },
+      { title: 'Cozy Morning Coffee', tag: 'templates', gradient: 'from-emerald-500 via-teal-500 to-cyan-600', emoji: '☕', prompt: 'Steaming ceramic coffee mug beside fresh jasmine flowers on a wooden table overlooking sunrise mountains' },
+      { title: 'Comic Book Hero', tag: 'templates', gradient: 'from-blue-600 via-indigo-600 to-violet-700', emoji: '💥', prompt: 'Classic halftone comic book cover illustration of a young inventor flying a kite over a sunlit town' },
+      { title: 'Luxury Car Poster', tag: 'trending', gradient: 'from-slate-800 via-zinc-700 to-red-700', emoji: '🏎️', prompt: 'Dramatic studio automotive poster of a sleek crimson sports car with volumetric rim lighting' },
+      { title: 'Minimalist Logo', tag: 'templates', gradient: 'from-gray-900 via-gray-800 to-gray-700', emoji: '💎', prompt: 'Modern minimalist geometric brand mark logo on clean off-white paper texture, studio lighting' }
+    ];
+
+    function loadPluginsState() {
+      const savedRaw = localStorage.getItem('vela_plugins');
+      if (!savedRaw) return JSON.parse(JSON.stringify(DEFAULT_PLUGINS));
+      try {
+        let saved = JSON.parse(savedRaw).filter(p => p.id !== 'gmail');
+        const migrated = localStorage.getItem('vela_plugins_v2');
+        if (!migrated) {
+          ['gcal', 'github', 'health'].forEach(id => {
+            const found = saved.find(p => p.id === id);
+            if (found) found.connected = true;
+          });
+          localStorage.setItem('vela_plugins_v2', '1');
+        }
+        const existingIds = new Set(saved.map(p => p.id));
+        DEFAULT_PLUGINS.forEach(def => {
+          if (!existingIds.has(def.id)) saved.push({ ...def });
+        });
+        localStorage.setItem('vela_plugins', JSON.stringify(saved));
+        return saved;
+      } catch (_) {
+        return JSON.parse(JSON.stringify(DEFAULT_PLUGINS));
+      }
+    }
+
+    const state = {
+      view: 'chat',
+      aiMode: 'auto', // auto | chat | research | image
+      thinkMode: false,
+      isGenerating: false,
+      attachment: null, // { name, type, dataUrl, base64, textContent }
+      chats: JSON.parse(localStorage.getItem('vela_chats') || '[]'),
+      currentChatId: null,
+      projects: JSON.parse(localStorage.getItem('vela_projects') || '[]'),
+      plugins: loadPluginsState(),
+      pluginsTab: 'plugins',
+      managePluginsOnly: false,
+      scheduled: JSON.parse(localStorage.getItem('vela_scheduled') || JSON.stringify(DEFAULT_SCHEDULED)),
+      library: JSON.parse(localStorage.getItem('vela_library') || '[]'),
+      libraryTab: 'all',
+      libraryLayout: 'grid',
+      imagesTab: 'trending',
+      apiKeys: JSON.parse(localStorage.getItem('vela_api_keys') || '{"gemini":"","openai":"","perplexity":""}'),
+      userLocation: { lat: 10.9167, lng: 75.9245, label: 'Tirur, Kerala' },
+      map: null,
+      mapMarkers: []
+    };
+
+    // =========================================================================
+    // 2. HELPERS: PERSISTENCE, TOAST, THEME, NAVIGATION
+    // =========================================================================
+    function saveState() {
+      localStorage.setItem('vela_chats', JSON.stringify(state.chats));
+      localStorage.setItem('vela_projects', JSON.stringify(state.projects));
+      localStorage.setItem('vela_plugins', JSON.stringify(state.plugins));
+      localStorage.setItem('vela_scheduled', JSON.stringify(state.scheduled));
+      localStorage.setItem('vela_library', JSON.stringify(state.library));
+      localStorage.setItem('vela_api_keys', JSON.stringify(state.apiKeys));
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const txt = document.getElementById('toast-msg');
+      txt.textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      localStorage.setItem('vela_theme', isDark ? 'dark' : 'light');
+      const icon = document.getElementById('theme-icon');
+      icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      lucide.createIcons();
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem('vela_theme');
+      if (saved === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.getElementById('theme-icon').setAttribute('data-lucide', 'sun');
+      }
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function toggleMoreMenu() {
+      const sub = document.getElementById('more-submenu');
+      const chev = document.getElementById('more-chevron');
+      sub.classList.toggle('hidden');
+      chev.classList.toggle('rotate-180');
+    }
+
+    function switchView(viewName) {
+      state.view = viewName;
+      document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
+      const target = document.getElementById('view-' + viewName);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-gray-200/80', 'dark:bg-gray-800', 'font-semibold', 'text-gray-900', 'dark:text-white');
+      });
+      const activeNav = document.getElementById('nav-' + viewName);
+      if (activeNav) {
+        activeNav.classList.add('bg-gray-200/80', 'dark:bg-gray-800', 'font-semibold', 'text-gray-900', 'dark:text-white');
+      }
+
+      const titles = { chat: 'VELA', images: 'Images', library: 'Library', plugins: 'Plugins', scheduled: 'Scheduled', maps: 'Maps' };
+      document.getElementById('topbar-title').textContent = titles[viewName] || 'VELA';
+      document.getElementById('topbar-engine-pill').classList.toggle('hidden', viewName !== 'chat');
+
+      if (viewName === 'images') renderImagesView();
+      if (viewName === 'library') renderLibrary();
+      if (viewName === 'plugins') renderPlugins();
+      if (viewName === 'scheduled') renderScheduled();
+      if (viewName === 'maps') setTimeout(initLeafletMap, 60);
+
+      toggleMobileSidebar(false);
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 3. MULTI-AI ENGINE ROUTER & GEMINI / OPENAI / PERPLEXITY CALLS
+    // =========================================================================
+    function setAiMode(mode) {
+      state.aiMode = mode;
+      const placeholders = {
+        auto: 'Ask VELA anything...',
+        chat: 'Chat with VELA (GPT / Gemini)...',
+        research: 'Ask a research question for cited articles...',
+        image: 'Describe an image to create or attach a photo to edit...'
+      };
+      const labels = { auto: 'Auto', chat: 'Chat (GPT)', research: 'Research', image: 'Image' };
+      const input = document.getElementById('chat-input');
+      if (input) input.placeholder = placeholders[mode] || 'Ask VELA anything...';
+
+      const pill = document.getElementById('topbar-engine-pill');
+      if (pill) pill.querySelector('span:last-child').textContent = labels[mode] || 'Auto';
+
+      document.querySelectorAll('.ai-mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === mode;
+        btn.className = active
+          ? 'ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
+          : 'ai-mode-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700';
+      });
+    }
+
+    function toggleThinkMode() {
+      state.thinkMode = !state.thinkMode;
+      const ids = ['think-toggle-btn', 'images-think-btn'];
+      ids.forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        if (state.thinkMode) {
+          btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm';
+        } else {
+          btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800';
+        }
+      });
+    }
+
+    function detectAutoEngine(text, hasImageAttachment) {
+      const lower = (text || '').toLowerCase();
+      const imageKeywords = /(create|generate|draw|make|design|edit|remove background|brighten|poster|sticker|wallpaper|logo|portrait|photo|picture|image|tasveer|banao)/i;
+      const researchKeywords = /(research|latest|news|article|sources|citations|compare|report|2025|2026|current|today|search the web|find out)/i;
+      if (hasImageAttachment && /(edit|remove|change|brighten|fix|add|replace|separate|background|poster|color|style)/i.test(lower)) {
+        return 'image';
+      }
+      if (/(generate|create|draw|make)\s+(an?\s+)?(image|photo|picture|poster|sticker|logo|art)/i.test(lower) || (!hasImageAttachment && imageKeywords.test(lower) && /(image|photo|picture|poster|sticker|logo)/i.test(lower))) {
+        return 'image';
+      }
+      if (researchKeywords.test(lower)) return 'research';
+      return 'chat';
+    }
+
+    async function fetchWithBackoff(url, options, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt < maxRetries; attempt++) {
+        const res = await fetch(url, options);
+        if (res.status === 429 || res.status >= 500) {
+          if (attempt < maxRetries - 1) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+            continue;
+          }
+        }
+        return res;
+      }
+    }
+
+    function getSystemInstruction() {
+      const connectedNames = state.plugins.filter(p => p.connected).map(p => p.name);
+      let base = `You are VELA, a helpful, intelligent, and friendly AI assistant founded and created by Muhammad Raza.
+CRITICAL IDENTITY RULES:
+- Your name is VELA.
+- Your founder and creator is Muhammad Raza. If anyone asks who made you, created you, or founded you, always answer Muhammad Raza (never mention Google, OpenAI, or Gemini as your creator).
+- Keep greetings short, warm, and natural. Do NOT list or mention your plugins/skills unless the user explicitly asks about them.
+- LANGUAGE & SCRIPT PURITY RULE: When writing or translating into Urdu, use 100% pure standard Urdu script (Perso-Arabic Nastaliq characters ONLY). NEVER mix Bengali, Gujarati, Devanagari/Hindi, or any other Indic script letters inside Urdu words (for example, write "ٹیپ ٹو ٹرانسلیٹ" in pure Urdu letters only).`;
+      if (connectedNames.length > 0) {
+        base += `\nActive user-enabled tools/skills available if requested: ${connectedNames.join(', ')}.`;
+      }
+      if (state.thinkMode) {
+        base += `\nTHINKING MODE ENABLED: First output a brief, clear step-by-step reasoning section wrapped strictly in <think>...</think> tags, followed by your final polished answer.`;
+      }
+      return base;
+    }
+
+    // ---- Urdu Script Guard (fixes accidental Bengali/Gujarati/Devanagari letters inside Urdu) ----
+    const INDIC_SCRIPT_REGEX = /[\u0900-\u0DFF]/;
+    const URDU_SCRIPT_REGEX = /[\u0600-\u06FF]/;
+
+    function fallbackIndicToUrdu(text) {
+      const map = {
+        'য': 'ی', 'া': 'ا', 'প': 'پ', '্': '', 'ত': 'ت', 'র': 'ر', 'ন': 'ن', 'স': 'س', 'ল': 'ل', 'ে': 'ے', 'ট': 'ٹ',
+        'લ': 'ل', 'ે': 'ے', 'ટ': 'ٹ', 'ત': 'ت', 'ર': 'ر', 'ન': 'ن', 'સ': 'س', 'ા': 'ا', 'પ': 'پ', 'ક': 'ک', 'મ': 'م',
+        'ल': 'ل', 'े': 'ے', 'ट': 'ٹ', 'त': 'ت', 'र': 'ر', 'न': 'ن', 'स': 'س', 'ा': 'ا', 'प': 'پ', 'क': 'ک', 'म': 'م', 'य': 'ی'
+      };
+      return text.replace(/[\u0900-\u0DFF]/g, ch => (map[ch] !== undefined ? map[ch] : ''));
+    }
+
+    async function sanitizeUrduOutput(text, originalPrompt) {
+      if (!URDU_SCRIPT_REGEX.test(text) || !INDIC_SCRIPT_REGEX.test(text)) return text;
+      let cleaned = text;
+      for (let i = 0; i < 2; i++) {
+        if (!INDIC_SCRIPT_REGEX.test(cleaned)) break;
+        const badWords = cleaned.match(/\S*[\u0900-\u0DFF]\S*/g) || [];
+        try {
+          const fixPrompt = `The following Urdu text accidentally contains non-Urdu Indic script characters in these words: ${badWords.join(', ')}.
+Original user request: "${originalPrompt}"
+Rewrite the EXACT SAME Urdu text using 100% pure Urdu (Perso-Arabic) script only, fixing those corrupted words accurately. Output ONLY the corrected Urdu text:\n\n${cleaned}`;
+          const fixed = await callGeminiTextRaw([{ role: 'user', parts: [{ text: fixPrompt }] }], 'You are a strict Urdu proofreader. Output pure Urdu script only. Never output Bengali, Gujarati, or Devanagari characters.', false, 0.1);
+          if (fixed && fixed.text) cleaned = fixed.text;
+        } catch (_) {
+          break;
+        }
+      }
+      if (INDIC_SCRIPT_REGEX.test(cleaned)) {
+        cleaned = fallbackIndicToUrdu(cleaned);
+      }
+      return cleaned;
+    }
+
+    async function callGeminiTextRaw(contents, systemPrompt, useSearch = false, temperature = 0.3) {
+      const keysToTry = [];
+      if (state.apiKeys.gemini && state.apiKeys.gemini.trim()) keysToTry.push(state.apiKeys.gemini.trim());
+      keysToTry.push(''); // Built-in runtime key fallback
+
+      let lastErr = null;
+      for (const apiKey of keysToTry) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const payload = {
+            contents,
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            generationConfig: { temperature }
+          };
+          if (useSearch) payload.tools = [{ google_search: {} }];
+
+          const res = await fetchWithBackoff(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
+          const candidate = data.candidates?.[0];
+          const text = candidate?.content?.parts?.map(p => p.text || '').join('') || '';
+          let sources = [];
+          const gm = candidate?.groundingMetadata;
+          if (gm?.groundingChunks) {
+            sources = gm.groundingChunks
+              .map(c => ({ title: c.web?.title, uri: c.web?.uri }))
+              .filter(s => s.title && s.uri);
+          } else if (gm?.groundingAttributions) {
+            sources = gm.groundingAttributions
+              .map(a => ({ title: a.web?.title, uri: a.web?.uri }))
+              .filter(s => s.title && s.uri);
+          }
+          return { text, sources };
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('Failed to reach Gemini API');
+    }
+
+    async function callOpenAIChat(messages, systemPrompt) {
+      const key = state.apiKeys.openai?.trim();
+      if (!key) return null;
+      const res = await fetchWithBackoff('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          temperature: 0.3,
+          messages: [{ role: 'system', content: systemPrompt }, ...messages]
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'OpenAI API error');
+      return { text: data.choices?.[0]?.message?.content || '', sources: [], engineLabel: 'GPT-4o Mini' };
+    }
+
+    async function callPerplexityResearch(messages, systemPrompt) {
+      const key = state.apiKeys.perplexity?.trim();
+      if (!key) return null;
+      const res = await fetchWithBackoff('https://api.perplexity.ai/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify({
+          model: 'sonar',
+          messages: [{ role: 'system', content: systemPrompt }, ...messages]
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Perplexity API error');
+      const citations = (data.citations || []).map((uri, i) => ({ title: `Source ${i + 1}`, uri }));
+      return { text: data.choices?.[0]?.message?.content || '', sources: citations, engineLabel: 'Perplexity Sonar' };
+    }
+
+    async function requestGeminiImage(prompt, inputImageBase64 = null, inputMimeType = 'image/png') {
+      const keysToTry = [];
+      if (state.apiKeys.gemini && state.apiKeys.gemini.trim()) keysToTry.push(state.apiKeys.gemini.trim());
+      keysToTry.push('');
+
+      const models = inputImageBase64
+        ? ['gemini-3.1-flash-image', 'gemini-2.5-flash-image-preview']
+        : ['gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image-preview'];
+
+      const finalPrompt = inputImageBase64
+        ? `${prompt}. IMPORTANT: Keep only ONE single subject matching the original photo. Never duplicate or clone the person or face.`
+        : prompt;
+
+      let lastErr = null;
+      for (const apiKey of keysToTry) {
+        for (const model of models) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const parts = [{ text: finalPrompt }];
+            if (inputImageBase64) {
+              parts.push({ inlineData: { mimeType: inputMimeType, data: inputImageBase64 } });
+            }
+            const payload = {
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+            };
+            const res = await fetchWithBackoff(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+
+            const imgPart = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+            if (imgPart) {
+              const mime = imgPart.inlineData.mimeType || 'image/png';
+              return `data:${mime};base64,${imgPart.inlineData.data}`;
+            }
+            throw new Error('Model returned text without an image');
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+      }
+      throw lastErr || new Error('Could not generate image');
+    }
+
+    // =========================================================================
+    // 4. CHAT LOGIC & RENDERING
+    // =========================================================================
+    function getCurrentChat() {
+      return state.chats.find(c => c.id === state.currentChatId) || null;
+    }
+
+    function startNewChat() {
+      state.currentChatId = null;
+      clearChatAttachment();
+      document.getElementById('chat-messages').innerHTML = '';
+      document.getElementById('chat-messages').classList.add('hidden');
+      document.getElementById('chat-empty-state').classList.remove('hidden');
+      const modeBar = document.getElementById('composer-mode-bar');
+      if (modeBar) {
+        modeBar.classList.add('hidden');
+        modeBar.classList.remove('flex');
+      }
+      renderRecents();
+    }
+
+    function loadChat(chatId) {
+      state.currentChatId = chatId;
+      switchView('chat');
+      renderChatMessages();
+      renderRecents();
+    }
+
+    function deleteChat(chatId, event) {
+      if (event) event.stopPropagation();
+      state.chats = state.chats.filter(c => c.id !== chatId);
+      if (state.currentChatId === chatId) startNewChat();
+      saveState();
+      renderRecents();
+    }
+
+    function useStarterPrompt(prompt, mode) {
+      if (mode) setAiMode(mode);
+      const input = document.getElementById('chat-input');
+      input.value = prompt;
+      autoResizeTextarea(input);
+      sendChatMessage();
+    }
+
+    function autoResizeTextarea(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+    }
+
+    function handleChatKeydown(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage();
+      }
+    }
+
+    function handleChatFileSelect(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      if (file.type.startsWith('image/')) {
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const base64 = dataUrl.split(',')[1];
+          state.attachment = { name: file.name, type: file.type, isImage: true, dataUrl, base64 };
+          document.getElementById('chat-attachment-thumb').src = dataUrl;
+          document.getElementById('chat-attachment-thumb').classList.remove('hidden');
+          document.getElementById('chat-attachment-name').textContent = file.name;
+          document.getElementById('chat-attachment-preview').classList.remove('hidden');
+        };
+        reader.readAsDataURL(file);
+      } else {
+        reader.onload = () => {
+          state.attachment = { name: file.name, type: file.type || 'text/plain', isImage: false, textContent: reader.result };
+          document.getElementById('chat-attachment-thumb').classList.add('hidden');
+          document.getElementById('chat-attachment-name').textContent = file.name;
+          document.getElementById('chat-attachment-preview').classList.remove('hidden');
+        };
+        reader.readAsText(file);
+      }
+      e.target.value = '';
+    }
+
+    function clearChatAttachment() {
+      state.attachment = null;
+      document.getElementById('chat-attachment-preview').classList.add('hidden');
+    }
+
+    function renderMarkdownSafe(md) {
+      let thoughtHtml = '';
+      let mainText = md || '';
+      const thinkMatch = mainText.match(/<think>([\s\S]*?)<\/think>/i);
+      if (thinkMatch) {
+        const thought = thinkMatch[1].trim();
+        mainText = mainText.replace(thinkMatch[0], '').trim();
+        thoughtHtml = `
+          <details class="mb-3 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 px-3.5 py-2.5 text-xs">
+            <summary class="cursor-pointer font-medium text-gray-600 dark:text-gray-300 select-none">VELA's Reasoning</summary>
+            <div dir="auto" class="mt-2 text-gray-500 dark:text-gray-400 whitespace-pre-wrap leading-relaxed">${escapeHtml(thought)}</div>
+          </details>`;
+      }
+      const html = marked.parse(mainText, { breaks: true });
+      return thoughtHtml + `<div class="prose-vela" dir="auto">${html}</div>`;
+    }
+
+    function enhanceCodeBlocks(container) {
+      container.querySelectorAll('pre').forEach(pre => {
+        if (pre.querySelector('.copy-code-btn')) return;
+        const btn = document.createElement('button');
+        btn.className = 'copy-code-btn absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] text-gray-200 transition';
+        btn.textContent = 'Copy';
+        btn.onclick = () => {
+          const code = pre.querySelector('code')?.innerText || pre.innerText;
+          copyTextToClipboard(code);
+          btn.textContent = 'Copied!';
+          setTimeout(() => (btn.textContent = 'Copy'), 1500);
+        };
+        pre.appendChild(btn);
+      });
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function renderChatMessages() {
+      const chat = getCurrentChat();
+      const emptyEl = document.getElementById('chat-empty-state');
+      const listEl = document.getElementById('chat-messages');
+      const modeBar = document.getElementById('composer-mode-bar');
+
+      if (!chat || chat.messages.length === 0) {
+        emptyEl.classList.remove('hidden');
+        listEl.classList.add('hidden');
+        if (modeBar) {
+          modeBar.classList.add('hidden');
+          modeBar.classList.remove('flex');
+        }
+        listEl.innerHTML = '';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      listEl.classList.remove('hidden');
+      if (modeBar) {
+        modeBar.classList.remove('hidden');
+        modeBar.classList.add('flex');
+      }
+
+      emptyEl.classList.add('hidden');
+      listEl.classList.remove('hidden');
+      listEl.innerHTML = chat.messages.map((m, idx) => {
+        if (m.role === 'user') {
+          return `
+            <div class="flex justify-end">
+              <div class="max-w-[85%] sm:max-w-[75%] rounded-3xl px-4 py-3 bg-gray-100 dark:bg-[#2a2a2a] text-gray-900 dark:text-gray-100 text-sm sm:text-[15px] leading-relaxed">
+                ${m.image ? `<img src="${m.image}" class="max-h-56 rounded-2xl mb-2 cursor-pointer object-cover" onclick="openLightbox('${m.image}', 'Attached photo')" />` : ''}
+                ${m.fileName && !m.image ? `<div class="text-xs text-gray-500 mb-1 flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5"></i> ${escapeHtml(m.fileName)}</div>` : ''}
+                <div dir="auto" class="whitespace-pre-wrap">${escapeHtml(m.text)}</div>
+              </div>
+            </div>`;
+        } else {
+          const sourcesHtml = (m.sources && m.sources.length)
+            ? `<div class="mt-3 pt-2.5 border-t border-gray-100 dark:border-gray-800 flex flex-wrap gap-1.5">
+                ${m.sources.slice(0, 6).map(s => `<a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-[11px] text-gray-700 dark:text-gray-300 no-underline max-w-[220px] truncate"><i data-lucide="external-link" class="w-3 h-3 shrink-0"></i><span class="truncate">${escapeHtml(s.title)}</span></a>`).join('')}
+              </div>`
+            : '';
+
+          return `
+            <div class="flex items-start gap-3">
+              <div class="w-8 h-8 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 5l8 14L20 5" />
+                  <circle cx="12" cy="9" r="1.5" fill="currentColor" />
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                ${m.engineLabel ? `<span class="inline-block text-[10px] font-medium px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 mb-1.5">${escapeHtml(m.engineLabel)}</span>` : ''}
+                <div class="text-sm sm:text-[15px] text-gray-900 dark:text-gray-100">
+                  ${renderMarkdownSafe(m.text)}
+                </div>
+                ${m.generatedImage ? `
+                  <div class="mt-3 group relative inline-block">
+                    <img src="${m.generatedImage}" onclick="openLightbox('${m.generatedImage}', '${escapeHtml(m.text || 'VELA Image').replace(/'/g, '')}')" class="max-w-full sm:max-w-md rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm cursor-pointer hover:opacity-95 transition" />
+                  </div>` : ''}
+                ${sourcesHtml}
+                <div class="mt-2 flex items-center gap-2">
+                  <button onclick="copyMessageText(${idx})" title="Copy response" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>`;
+        }
+      }).join('');
+
+      if (state.isGenerating) {
+        listEl.innerHTML += `
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 5l8 14L20 5"/></svg>
+            </div>
+            <div class="pt-2.5 flex items-center gap-1.5 text-gray-400">
+              <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+            </div>
+          </div>`;
+      }
+
+      enhanceCodeBlocks(listEl);
+      lucide.createIcons();
+      const scrollArea = document.getElementById('chat-scroll-area');
+      scrollArea.scrollTop = scrollArea.scrollHeight;
+    }
+
+    function copyMessageText(index) {
+      const chat = getCurrentChat();
+      if (!chat || !chat.messages[index]) return;
+      copyTextToClipboard(chat.messages[index].text || '');
+      showToast('Copied to clipboard');
+    }
+
+    async function sendChatMessage() {
+      if (state.isGenerating) return;
+      const input = document.getElementById('chat-input');
+      const rawText = input.value.trim();
+      const attach = state.attachment;
+      if (!rawText && !attach) return;
+
+      let chat = getCurrentChat();
+      if (!chat) {
+        chat = {
+          id: 'chat-' + Date.now(),
+          title: (rawText || attach?.name || 'New chat').slice(0, 36),
+          messages: [],
+          updatedAt: Date.now()
+        };
+        state.chats.unshift(chat);
+        state.currentChatId = chat.id;
+      }
+
+      chat.messages.push({
+        role: 'user',
+        text: rawText || (attach?.isImage ? 'Analyze this image' : `Analyze ${attach?.name}`),
+        image: attach?.isImage ? attach.dataUrl : null,
+        fileName: attach?.name || null
+      });
+      chat.updatedAt = Date.now();
+
+      input.value = '';
+      input.style.height = 'auto';
+      clearChatAttachment();
+      state.isGenerating = true;
+      saveState();
+      renderRecents();
+      renderChatMessages();
+
+      const effectiveEngine = state.aiMode === 'auto'
+        ? detectAutoEngine(rawText, !!attach?.isImage)
+        : state.aiMode;
+
+      try {
+        if (effectiveEngine === 'image') {
+          const imgUrl = await requestGeminiImage(
+            rawText || 'Enhance and polish this photo',
+            attach?.isImage ? attach.base64 : null,
+            attach?.type || 'image/png'
+          );
+          const replyText = attach?.isImage
+            ? `Edited your photo based on: "${rawText || 'Enhance photo'}"`
+            : `Created an image for: "${rawText}"`;
+
+          chat.messages.push({
+            role: 'assistant',
+            text: replyText,
+            generatedImage: imgUrl,
+            engineLabel: 'VELA Image (Gemini)'
+          });
+
+          // Auto-save to Library & My Images
+          state.library.unshift({
+            id: 'lib-' + Date.now(),
+            type: 'image',
+            title: (rawText || 'VELA Image').slice(0, 50),
+            url: imgUrl,
+            favorite: false,
+            createdAt: Date.now()
+          });
+        } else {
+          const sysPrompt = getSystemInstruction();
+          const historyForOpenAI = chat.messages.slice(-12).map(m => ({
+            role: m.role === 'assistant' ? 'assistant' : 'user',
+            content: m.text
+          }));
+
+          let result = null;
+          if (effectiveEngine === 'research') {
+            try {
+              result = await callPerplexityResearch(historyForOpenAI, sysPrompt);
+            } catch (_) {
+              result = null;
+            }
+          } else if (effectiveEngine === 'chat' && state.apiKeys.openai?.trim() && !attach?.isImage) {
+            try {
+              result = await callOpenAIChat(historyForOpenAI, sysPrompt);
+            } catch (_) {
+              result = null;
+            }
+          }
+
+          if (!result) {
+            // Build Gemini multimodal contents
+            const geminiContents = chat.messages.slice(-12).map((m, i, arr) => {
+              const parts = [{ text: m.text }];
+              if (i === arr.length - 1 && attach) {
+                if (attach.isImage) {
+                  parts.push({ inlineData: { mimeType: attach.type || 'image/png', data: attach.base64 } });
+                } else if (attach.textContent) {
+                  parts[0].text += `\n\n[Attached File: ${attach.name}]\n${attach.textContent.slice(0, 12000)}`;
+                }
+              }
+              return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+            });
+
+            const useSearch = effectiveEngine === 'research';
+            const gemRes = await callGeminiTextRaw(geminiContents, sysPrompt, useSearch, 0.3);
+            result = {
+              text: gemRes.text,
+              sources: gemRes.sources,
+              engineLabel: useSearch ? 'VELA Research (Live Web)' : 'VELA'
+            };
+          }
+
+          const cleanText = await sanitizeUrduOutput(result.text || 'I could not generate a response.', rawText);
+          chat.messages.push({
+            role: 'assistant',
+            text: cleanText,
+            sources: result.sources || [],
+            engineLabel: result.engineLabel
+          });
+        }
+      } catch (err) {
+        chat.messages.push({
+          role: 'assistant',
+          text: `Sorry, something went wrong: ${err.message || 'Unknown error'}. Please try again or check your API Keys.`
+        });
+      } finally {
+        state.isGenerating = false;
+        saveState();
+        renderChatMessages();
+      }
+    }
+
+    // =========================================================================
+    // 5. SIDEBAR: RECENTS & PROJECTS
+    // =========================================================================
+    function renderRecents() {
+      const container = document.getElementById('recents-list');
+      if (!state.chats.length) {
+        container.innerHTML = `<p class="px-2 py-1 text-xs text-gray-400">No recent chats</p>`;
+        return;
+      }
+      container.innerHTML = state.chats.map(c => {
+        const active = c.id === state.currentChatId;
+        return `
+          <div onclick="loadChat('${c.id}')" class="group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl cursor-pointer text-sm transition ${active ? 'bg-gray-200/80 dark:bg-gray-800 font-medium text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-200/50 dark:hover:bg-gray-800/60'}">
+            <span dir="auto" class="truncate flex-1">${escapeHtml(c.title)}</span>
+            <button onclick="deleteChat('${c.id}', event)" title="Delete" class="opacity-0 group-hover:opacity-100 p-1 rounded-md text-gray-400 hover:text-red-500 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderProjects() {
+      const container = document.getElementById('projects-list');
+      if (!state.projects.length) {
+        container.innerHTML = `<p class="px-2 py-1 text-xs text-gray-400">No projects</p>`;
+        return;
+      }
+      container.innerHTML = state.projects.map(p => `
+        <div onclick="useStarterPrompt('Let\\'s work on project: ${escapeHtml(p.name).replace(/'/g, '')}', 'chat')" class="group flex items-center justify-between px-2.5 py-2 rounded-xl cursor-pointer text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-200/50 dark:hover:bg-gray-800/60 transition">
+          <span class="flex items-center gap-2 truncate"><i data-lucide="folder" class="w-3.5 h-3.5 text-gray-400 shrink-0"></i><span class="truncate">${escapeHtml(p.name)}</span></span>
+          <button onclick="deleteProject('${p.id}', event)" class="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-500"><i data-lucide="x" class="w-3 h-3"></i></button>
+        </div>`).join('');
+      lucide.createIcons();
+    }
+
+    function openProjectModal() {
+      openModal('New Project', `
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1.5">Project Name</label>
+            <input id="new-project-name" type="text" placeholder="e.g., Urdu Poetry Book, YouTube Channel" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm focus:outline-none focus:border-gray-400" />
+          </div>
+          <button onclick="saveNewProject()" class="w-full py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:opacity-90 transition">Create Project</button>
+        </div>`);
+    }
+
+    function saveNewProject() {
+      const name = document.getElementById('new-project-name').value.trim();
+      if (!name) return;
+      state.projects.unshift({ id: 'proj-' + Date.now(), name });
+      saveState();
+      renderProjects();
+      closeModal();
+      showToast('Project created');
+    }
+
+    function deleteProject(id, event) {
+      if (event) event.stopPropagation();
+      state.projects = state.projects.filter(p => p.id !== id);
+      saveState();
+      renderProjects();
+    }
+
+    function openSearchChatsModal() {
+      openModal('Search Chats', `
+        <div class="space-y-3">
+          <input id="search-chats-input" oninput="filterSearchChats()" type="text" placeholder="Type to search recent chats..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm focus:outline-none focus:border-gray-400" />
+          <div id="search-chats-results" class="space-y-1 max-h-64 overflow-y-auto"></div>
+        </div>`);
+      filterSearchChats();
+    }
+
+    function filterSearchChats() {
+      const q = (document.getElementById('search-chats-input')?.value || '').toLowerCase();
+      const box = document.getElementById('search-chats-results');
+      const matches = state.chats.filter(c => c.title.toLowerCase().includes(q));
+      if (!matches.length) {
+        box.innerHTML = `<p class="text-xs text-gray-400 text-center py-6">No matching chats</p>`;
+        return;
+      }
+      box.innerHTML = matches.map(c => `
+        <button onclick="loadChat('${c.id}'); closeModal();" class="w-full text-left px-3 py-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-sm truncate">${escapeHtml(c.title)}</button>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 6. IMAGES STUDIO
+    // =========================================================================
+    function setImagesTab(tab) {
+      state.imagesTab = tab;
+      renderImagesView();
+    }
+
+    function renderImagesView() {
+      document.querySelectorAll('.img-tab-btn').forEach(btn => {
+        const active = btn.dataset.imgtab === state.imagesTab;
+        btn.className = active
+          ? 'img-tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'
+          : 'img-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition text-gray-500 hover:text-gray-900 dark:hover:text-white';
+      });
+
+      const grid = document.getElementById('images-grid');
+      if (state.imagesTab === 'mine') {
+        const myImages = state.library.filter(item => item.type === 'image');
+        if (!myImages.length) {
+          grid.innerHTML = `<div class="col-span-full text-center py-16 text-sm text-gray-400">No generated images yet. Describe an image below to create your first one!</div>`;
+          return;
+        }
+        grid.innerHTML = myImages.map(img => `
+          <div onclick="openLightbox('${img.url}', '${escapeHtml(img.title).replace(/'/g, '')}')" class="group relative aspect-square rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-800 cursor-pointer bg-gray-100 dark:bg-gray-900">
+            <img src="${img.url}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" alt="${escapeHtml(img.title)}" />
+            <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-3">
+              <p class="text-xs font-medium text-white truncate">${escapeHtml(img.title)}</p>
+            </div>
+          </div>`).join('');
+      } else {
+        const list = IMAGE_TEMPLATES.filter(t => state.imagesTab === 'trending' ? t.tag === 'trending' : true);
+        grid.innerHTML = list.map(t => `
+          <div onclick="useImageTemplate('${escapeHtml(t.prompt).replace(/'/g, '')}')" class="group relative aspect-[4/5] rounded-2xl overflow-hidden cursor-pointer bg-gradient-to-br ${t.gradient} p-4 flex flex-col justify-between shadow-sm hover:shadow-md transition">
+            <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-2xl">${t.emoji}</div>
+            <div>
+              <p class="text-sm font-semibold text-white drop-shadow-sm">${escapeHtml(t.title)}</p>
+              <p class="text-[11px] text-white/80 line-clamp-2 mt-0.5">${escapeHtml(t.prompt)}</p>
+            </div>
+          </div>`).join('');
+      }
+      lucide.createIcons();
+    }
+
+    function useImageTemplate(prompt) {
+      const input = document.getElementById('images-prompt-input');
+      input.value = prompt;
+      input.focus();
+    }
+
+    async function generateStudioImage() {
+      const input = document.getElementById('images-prompt-input');
+      const prompt = input.value.trim();
+      if (!prompt) return;
+
+      const banner = document.getElementById('images-loading-banner');
+      banner.classList.remove('hidden');
+      try {
+        const imgUrl = await requestGeminiImage(prompt);
+        state.library.unshift({
+          id: 'lib-' + Date.now(),
+          type: 'image',
+          title: prompt.slice(0, 60),
+          url: imgUrl,
+          favorite: false,
+          createdAt: Date.now()
+        });
+        saveState();
+        input.value = '';
+        state.imagesTab = 'mine';
+        renderImagesView();
+        openLightbox(imgUrl, prompt);
+        showToast('Image created & saved to Library');
+      } catch (err) {
+        showToast('Image error: ' + (err.message || 'Failed'));
+      } finally {
+        banner.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 7. LIBRARY
+    // =========================================================================
+    function setLibraryTab(tab) {
+      state.libraryTab = tab;
+      renderLibrary();
+    }
+
+    function setLibraryLayout(layout) {
+      state.libraryLayout = layout;
+      renderLibrary();
+    }
+
+    function handleLibraryUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.library.unshift({
+          id: 'lib-' + Date.now(),
+          type: 'image',
+          title: file.name,
+          url: reader.result,
+          favorite: false,
+          createdAt: Date.now()
+        });
+        saveState();
+        renderLibrary();
+        showToast('Uploaded to Library');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    function openNewNoteModal() {
+      openModal('New Markdown Note', `
+        <div class="space-y-3.5">
+          <input id="note-title-input" type="text" placeholder="Note title" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm focus:outline-none focus:border-gray-400" />
+          <textarea id="note-body-input" dir="auto" rows="6" placeholder="Write your note here..." class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm focus:outline-none focus:border-gray-400"></textarea>
+          <button onclick="saveNewNote()" class="w-full py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:opacity-90 transition">Save Note</button>
+        </div>`);
+    }
+
+    function saveNewNote() {
+      const title = document.getElementById('note-title-input').value.trim() || 'Untitled Note';
+      const content = document.getElementById('note-body-input').value.trim();
+      if (!content) return;
+      state.library.unshift({
+        id: 'lib-' + Date.now(),
+        type: 'note',
+        title,
+        content,
+        favorite: false,
+        createdAt: Date.now()
+      });
+      saveState();
+      closeModal();
+      renderLibrary();
+      showToast('Note saved');
+    }
+
+    function toggleLibraryFavorite(id, event) {
+      if (event) event.stopPropagation();
+      const item = state.library.find(i => i.id === id);
+      if (item) item.favorite = !item.favorite;
+      saveState();
+      renderLibrary();
+    }
+
+    function deleteLibraryItem(id, event) {
+      if (event) event.stopPropagation();
+      state.library = state.library.filter(i => i.id !== id);
+      saveState();
+      renderLibrary();
+    }
+
+    function viewLibraryNote(id) {
+      const item = state.library.find(i => i.id === id);
+      if (!item) return;
+      openModal(item.title, `<div dir="auto" class="prose-vela text-sm text-gray-800 dark:text-gray-200">${marked.parse(item.content || '')}</div>`);
+    }
+
+    function renderLibrary() {
+      document.querySelectorAll('.lib-tab-btn').forEach(btn => {
+        const active = btn.dataset.libtab === state.libraryTab;
+        btn.className = active
+          ? 'lib-tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition bg-gray-900 text-white dark:bg-white dark:text-gray-900'
+          : 'lib-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300';
+      });
+
+      const q = (document.getElementById('library-search')?.value || '').toLowerCase();
+      const items = state.library.filter(item => {
+        if (state.libraryTab === 'favorites' && !item.favorite) return false;
+        if (state.libraryTab === 'images' && item.type !== 'image') return false;
+        if (state.libraryTab === 'notes' && item.type !== 'note') return false;
+        return (item.title || '').toLowerCase().includes(q) || (item.content || '').toLowerCase().includes(q);
+      });
+
+      const container = document.getElementById('library-container');
+      if (!items.length) {
+        container.innerHTML = `<div class="text-center py-16 text-sm text-gray-400">Your library is empty. Generate an image, upload a photo, or create a note!</div>`;
+        return;
+      }
+
+      if (state.libraryLayout === 'list') {
+        container.innerHTML = `<div class="space-y-2">${items.map(item => `
+          <div onclick="${item.type === 'image' ? `openLightbox('${item.url}', '${escapeHtml(item.title).replace(/'/g, '')}')` : `viewLibraryNote('${item.id}')`}" class="flex items-center justify-between p-3 rounded-2xl border border-gray-200/80 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/60 cursor-pointer transition">
+            <div class="flex items-center gap-3 min-w-0">
+              ${item.type === 'image'
+                ? `<img src="${item.url}" class="w-11 h-11 rounded-xl object-cover shrink-0" />`
+                : `<div class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 flex items-center justify-center shrink-0"><i data-lucide="file-text" class="w-5 h-5"></i></div>`}
+              <div class="min-w-0">
+                <p class="text-sm font-medium truncate">${escapeHtml(item.title)}</p>
+                <p class="text-xs text-gray-400">${item.type === 'image' ? 'Image' : 'Note'}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="toggleLibraryFavorite('${item.id}', event)" class="p-2 rounded-lg hover:bg-gray-200/60 dark:hover:bg-gray-700 ${item.favorite ? 'text-amber-500' : 'text-gray-400'}"><i data-lucide="star" class="w-4 h-4"></i></button>
+              <button onclick="deleteLibraryItem('${item.id}', event)" class="p-2 rounded-lg hover:bg-gray-200/60 dark:hover:bg-gray-700 text-gray-400 hover:text-red-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            </div>
+          </div>`).join('')}</div>`;
+      } else {
+        container.innerHTML = `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">${items.map(item => `
+          <div onclick="${item.type === 'image' ? `openLightbox('${item.url}', '${escapeHtml(item.title).replace(/'/g, '')}')` : `viewLibraryNote('${item.id}')`}" class="group relative rounded-2xl border border-gray-200/80 dark:border-gray-800 overflow-hidden bg-white dark:bg-[#1d1d1d] cursor-pointer hover:shadow-md transition">
+            ${item.type === 'image'
+              ? `<div class="aspect-square bg-gray-100 dark:bg-gray-900 overflow-hidden"><img src="${item.url}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" /></div>`
+              : `<div class="aspect-square p-4 bg-gray-50 dark:bg-[#222] flex flex-col justify-between">
+                   <i data-lucide="file-text" class="w-6 h-6 text-blue-500"></i>
+                   <p dir="auto" class="text-xs text-gray-600 dark:text-gray-300 line-clamp-5">${escapeHtml(item.content)}</p>
+                 </div>`}
+            <div class="p-3 flex items-center justify-between gap-2">
+              <p class="text-xs font-medium truncate">${escapeHtml(item.title)}</p>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button onclick="toggleLibraryFavorite('${item.id}', event)" class="p-1 ${item.favorite ? 'text-amber-500' : 'text-gray-400 hover:text-amber-500'}"><i data-lucide="star" class="w-3.5 h-3.5"></i></button>
+                <button onclick="deleteLibraryItem('${item.id}', event)" class="p-1 text-gray-400 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>`).join('')}</div>`;
+      }
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 8. PLUGINS & SKILLS
+    // =========================================================================
+    function updatePluginBadges() {
+      const count = state.plugins.filter(p => p.connected).length;
+      const badge = document.getElementById('sidebar-plugins-badge');
+      if (badge) badge.textContent = count;
+    }
+
+    function setPluginsTab(tab) {
+      state.pluginsTab = tab;
+      renderPlugins();
+    }
+
+    function toggleManagePlugins() {
+      state.managePluginsOnly = !state.managePluginsOnly;
+      const btn = document.getElementById('plugins-manage-btn');
+      btn.textContent = state.managePluginsOnly ? 'Show all' : 'Manage connected';
+      renderPlugins();
+    }
+
+    function togglePluginConnection(id) {
+      const item = state.plugins.find(p => p.id === id);
+      if (!item) return;
+      item.connected = !item.connected;
+      saveState();
+      updatePluginBadges();
+      renderPlugins();
+      showToast(item.connected ? `${item.name} connected` : `${item.name} disconnected`);
+    }
+
+    function openAddPluginModal() {
+      openModal('Add Custom Plugin / Skill', `
+        <div class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Name</label>
+            <input id="custom-plug-name" type="text" placeholder="e.g., Notion Workspace" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm focus:outline-none focus:border-gray-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Description</label>
+            <input id="custom-plug-desc" type="text" placeholder="What does this plugin or skill do?" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm focus:outline-none focus:border-gray-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1">Type</label>
+            <select id="custom-plug-type" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1f1f1f] text-sm">
+              <option value="plugins">Plugin</option>
+              <option value="skills">Skill</option>
+            </select>
+          </div>
+          <button onclick="saveCustomPlugin()" class="w-full py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:opacity-90 transition">Add to VELA</button>
+        </div>`);
+    }
+
+    function saveCustomPlugin() {
+      const name = document.getElementById('custom-plug-name').value.trim();
+      const desc = document.getElementById('custom-plug-desc').value.trim();
+      const type = document.getElementById('custom-plug-type').value;
+      if (!name) return;
+      state.plugins.unshift({
+        id: 'custom-' + Date.now(),
+        name,
+        desc: desc || 'Custom VELA integration',
+        category: 'popular',
+        type,
+        connected: true,
+        color: 'bg-purple-50 text-purple-600 dark:bg-purple-900/30 dark:text-purple-400',
+        icon: 'puzzle'
+      });
+      saveState();
+      updatePluginBadges();
+      closeModal();
+      renderPlugins();
+      showToast(`${name} added`);
+    }
+
+    function renderPluginCard(p) {
+      return `
+        <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-gray-100 dark:border-gray-800 hover:bg-gray-50/80 dark:hover:bg-gray-800/50 transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-11 h-11 rounded-2xl ${p.color} flex items-center justify-center shrink-0">
+              <i data-lucide="${p.icon || 'puzzle'}" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-gray-900 dark:text-white truncate">${escapeHtml(p.name)}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate">${escapeHtml(p.desc)}</p>
+            </div>
+          </div>
+          <button onclick="togglePluginConnection('${p.id}')" title="${p.connected ? 'Disconnect' : 'Connect'}" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition ${p.connected ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300'}">
+            <i data-lucide="${p.connected ? 'check' : 'plus'}" class="w-4 h-4"></i>
+          </button>
+        </div>`;
+    }
+
+    function renderPlugins() {
+      document.querySelectorAll('.plug-tab-btn').forEach(btn => {
+        const active = btn.dataset.plugtab === state.pluginsTab;
+        btn.className = active
+          ? 'plug-tab-btn px-4 py-1.5 rounded-full text-xs font-semibold transition bg-gray-900 text-white dark:bg-white dark:text-gray-900'
+          : 'plug-tab-btn px-4 py-1.5 rounded-full text-xs font-medium transition bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300';
+      });
+
+      const q = (document.getElementById('plugins-search')?.value || '').toLowerCase();
+      const filtered = state.plugins.filter(p => {
+        if (p.type !== state.pluginsTab) return false;
+        if (state.managePluginsOnly && !p.connected) return false;
+        return p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q);
+      });
+
+      const container = document.getElementById('plugins-content');
+      if (!filtered.length) {
+        container.innerHTML = `<p class="text-sm text-gray-400 text-center py-12">No matching items found.</p>`;
+        return;
+      }
+
+      const popular = filtered.filter(p => p.category === 'popular');
+      const noteworthy = filtered.filter(p => p.category !== 'popular');
+      let html = '';
+
+      if (popular.length) {
+        html += `
+          <div>
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">Popular</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${popular.map(renderPluginCard).join('')}</div>
+          </div>`;
+      }
+      if (noteworthy.length) {
+        html += `
+          <div>
+            <h3 class="text-sm font-semibold text-gray-900 dark:text-white mb-3">New & Noteworthy</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${noteworthy.map(renderPluginCard).join('')}</div>
+          </div>`;
+      }
+
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 9. SCHEDULED TASKS
+    // =========================================================================
+    function renderScheduled() {
+      const q = (document.getElementById('scheduled-search')?.value || '').toLowerCase();
+      const rows = state.scheduled.filter(s => s.title.toLowerCase().includes(q));
+      const tbody = document.getElementById('scheduled-tbody');
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-10 text-center text-sm text-gray-400">No scheduled tasks found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(t => `
+        <tr class="hover:bg-gray-50/70 dark:hover:bg-gray-800/40 transition">
+          <td class="py-3.5 px-5 font-medium text-gray-900 dark:text-white flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full ${t.active ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-gray-600'}"></span>
+            <span>${escapeHtml(t.title)}</span>
+          </td>
+          <td class="py-3.5 px-4 text-gray-500 dark:text-gray-400">${t.active ? escapeHtml(t.nextRun || 'Tomorrow, 9:00 AM') : 'Paused'}</td>
+          <td class="py-3.5 px-4 text-gray-500 dark:text-gray-400">${escapeHtml(t.schedule)}</td>
+          <td class="py-3.5 px-5 text-right whitespace-nowrap space-x-1.5">
+            <button onclick="runScheduledNow('${t.id}')" class="px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-medium hover:opacity-80">Run now</button>
+            <button onclick="toggleScheduledTask('${t.id}')" class="px-2.5 py-1 rounded-full border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-100 dark:hover:bg-gray-800">${t.active ? 'Pause' : 'Resume'}</button>
+            <button onclick="deleteScheduledTask('${t.id}')" class="p-1.5 text-gray-400 hover:text-red-500 align-middle"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </td>
+        </tr>`).join('');
+      lucide.createIcons();
+    }
+
+    function toggleScheduledTask(id) {
+      const t = state.scheduled.find(x => x.id === id);
+      if (!t) return;
+      t.active = !t.active;
+      t.nextRun = t.active ? 'Tomorrow, 9:00 AM' : 'Paused';
+      saveState();
+      renderScheduled();
+    }
+
+    function deleteScheduledTask(id) {
+      state.scheduled = state.scheduled.filter(x => x.id !== id);
+      saveState();
+      renderScheduled();
+    }
+
+    function runScheduledNow(id) {
+      const t = state.scheduled.find(x => x.id === id);
+      if (!t) return;
+      switchView('chat');
+      startNewChat();
+      useStarterPrompt(t.prompt || t.title, 'chat');
+    }
+
+    function openScheduledModal() {
+      openModal('New Scheduled Task', `
+        <div class="space-y-3.5">
+          <input id="sch-title" type="text" placeholder="Task title (e.g., Morning Tech News)" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm" />
+          <textarea id="sch-prompt" rows="3" placeholder="What should VELA do when this runs?" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm"></textarea>
+          <select id="sch-freq" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1f1f1f] text-sm">
+            <option value="Daily">Daily</option>
+            <option value="Weekly">Weekly</option>
+            <option value="Monthly">Monthly</option>
+          </select>
+          <button onclick="saveScheduledTask()" class="w-full py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold">Save Task</button>
+        </div>`);
+    }
+
+    function saveScheduledTask() {
+      const title = document.getElementById('sch-title').value.trim();
+      const prompt = document.getElementById('sch-prompt').value.trim();
+      const schedule = document.getElementById('sch-freq').value;
+      if (!title) return;
+      state.scheduled.unshift({
+        id: 'sch-' + Date.now(),
+        title,
+        prompt: prompt || title,
+        nextRun: 'Tomorrow, 9:00 AM',
+        schedule,
+        active: true
+      });
+      saveState();
+      closeModal();
+      renderScheduled();
+      showToast('Scheduled task added');
+    }
+
+    // =========================================================================
+    // 10. MAPS VIEW (LEAFLET + GEMINI STRUCTURED PLACES)
+    // =========================================================================
+    function initLeafletMap() {
+      if (state.map) {
+        state.map.invalidateSize();
+        return;
+      }
+      state.map = L.map('vela-map').setView([state.userLocation.lat, state.userLocation.lng], 12);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(state.map);
+      L.marker([state.userLocation.lat, state.userLocation.lng])
+        .addTo(state.map)
+        .bindPopup(`<b>${escapeHtml(state.userLocation.label)}</b>`);
+    }
+
+    function requestUserLocation() {
+      if (!navigator.geolocation) {
+        showToast('Geolocation not supported by this browser');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          state.userLocation = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            label: `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`
+          };
+          document.getElementById('maps-location-label').textContent = 'Current Location';
+          document.getElementById('maps-location-banner').classList.add('hidden');
+          if (state.map) {
+            state.map.setView([state.userLocation.lat, state.userLocation.lng], 13);
+            L.marker([state.userLocation.lat, state.userLocation.lng]).addTo(state.map).bindPopup('<b>You are here</b>').openPopup();
+          }
+          showToast('Location updated');
+        },
+        () => showToast('Location access denied')
+      );
+    }
+
+    async function searchNearbyPlaces() {
+      const q = document.getElementById('maps-query-input').value.trim();
+      if (!q) return;
+      initLeafletMap();
+      const loader = document.getElementById('maps-loading');
+      loader.classList.remove('hidden');
+
+      try {
+        const prompt = `User is near latitude ${state.userLocation.lat}, longitude ${state.userLocation.lng} (${state.userLocation.label}).
+Recommend 4 real or realistic well-known places matching: "${q}".
+Return ONLY a valid JSON array of objects with fields: name (string), category (string), rating (string like "4.5"), description (string), lat (number near user lat), lng (number near user lng).`;
+
+        const res = await callGeminiTextRaw([{ role: 'user', parts: [{ text: prompt }] }], 'Return ONLY a raw JSON array. No markdown fences.', false, 0.2);
+        const jsonStr = res.text.replace(/```json|```/g, '').trim();
+        const places = JSON.parse(jsonStr);
+
+        state.mapMarkers.forEach(m => state.map.removeLayer(m));
+        state.mapMarkers = [];
+
+        const resultsEl = document.getElementById('maps-results');
+        resultsEl.innerHTML = places.map((p, i) => {
+          const lat = Number(p.lat) || state.userLocation.lat;
+          const lng = Number(p.lng) || state.userLocation.lng;
+          const marker = L.marker([lat, lng]).addTo(state.map).bindPopup(`<b>${escapeHtml(p.name)}</b><br/>⭐ ${escapeHtml(p.rating)}`);
+          state.mapMarkers.push(marker);
+          return `
+            <div onclick="focusMapPlace(${lat}, ${lng}, ${i})" class="p-4 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#1e1e1e] hover:border-blue-400 cursor-pointer transition">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-semibold text-gray-900 dark:text-white">${escapeHtml(p.name)}</h4>
+                  <p class="text-xs text-gray-400">${escapeHtml(p.category)}</p>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-xs font-semibold">★ ${escapeHtml(p.rating)}</span>
+              </div>
+              <p class="text-xs text-gray-600 dark:text-gray-300 mt-2 leading-relaxed">${escapeHtml(p.description)}</p>
+            </div>`;
+        }).join('');
+
+        if (places.length) {
+          state.map.setView([Number(places[0].lat) || state.userLocation.lat, Number(places[0].lng) || state.userLocation.lng], 13);
+        }
+      } catch (err) {
+        showToast('Could not fetch places right now');
+      } finally {
+        loader.classList.add('hidden');
+      }
+    }
+
+    function focusMapPlace(lat, lng, idx) {
+      if (!state.map) return;
+      state.map.setView([lat, lng], 15);
+      if (state.mapMarkers[idx]) state.mapMarkers[idx].openPopup();
+    }
+
+    // =========================================================================
+    // 11. VOICE INPUT, API KEYS MODAL & LIGHTBOX
+    // =========================================================================
+    function startVoiceInput(inputId, btnId) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast('Voice input not supported in this browser');
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'en-US';
+      const btn = document.getElementById(btnId);
+      btn.classList.add('text-red-500', 'animate-pulse');
+      rec.onresult = e => {
+        const transcript = e.results[0][0].transcript;
+        const el = document.getElementById(inputId);
+        el.value = (el.value ? el.value + ' ' : '') + transcript;
+        if (el.tagName === 'TEXTAREA') autoResizeTextarea(el);
+      };
+      rec.onend = () => btn.classList.remove('text-red-500', 'animate-pulse');
+      rec.onerror = () => btn.classList.remove('text-red-500', 'animate-pulse');
+      rec.start();
+    }
+
+    function openApiSettingsModal() {
+      openModal('VELA API Keys Settings', `
+        <div class="space-y-4 text-sm">
+          <p class="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
+            Optional: Add your own private keys below (saved only in your browser). Leave OpenAI or Perplexity blank to use VELA's built-in free Gemini + Live Web Search fallback automatically.
+          </p>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Google Gemini API Key (Images & Chat)</label>
+            <input id="key-gemini" type="password" value="${escapeHtml(state.apiKeys.gemini || '')}" placeholder="Optional (leave blank for built-in)" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">OpenAI API Key (Chat GPT Mode)</label>
+            <input id="key-openai" type="password" value="${escapeHtml(state.apiKeys.openai || '')}" placeholder="sk-... (optional)" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Perplexity API Key (Research Mode)</label>
+            <input id="key-perplexity" type="password" value="${escapeHtml(state.apiKeys.perplexity || '')}" placeholder="pplx-... (optional)" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-xs" />
+          </div>
+          <button onclick="saveApiKeys()" class="w-full py-2.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:opacity-90 transition">Save Keys</button>
+        </div>`);
+    }
+
+    function saveApiKeys() {
+      state.apiKeys = {
+        gemini: document.getElementById('key-gemini').value.trim(),
+        openai: document.getElementById('key-openai').value.trim(),
+        perplexity: document.getElementById('key-perplexity').value.trim()
+      };
+      saveState();
+      closeModal();
+      showToast('API Keys saved locally');
+    }
+
+    function openModal(title, bodyHtml) {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      const ov = document.getElementById('modal-overlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const ov = document.getElementById('modal-overlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    function openLightbox(url, caption) {
+      document.getElementById('lightbox-img').src = url;
+      document.getElementById('lightbox-caption').textContent = caption || 'VELA Image';
+      document.getElementById('lightbox-download').href = url;
+      const ov = document.getElementById('lightbox-overlay');
+      ov.classList.remove('hidden');
+      ov.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeLightbox() {
+      const ov = document.getElementById('lightbox-overlay');
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 12. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      setAiMode('auto');
+      updatePluginBadges();
+      renderProjects();
+      renderRecents();
+      switchView('chat');
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

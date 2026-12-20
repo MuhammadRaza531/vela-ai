@@ -1,0 +1,6 @@
+{
+  "name": "VELA — AI Agent",
+  "description": "VELA is a multi-mode AI workspace featuring chat, live web research, multimodal analysis, image studio, personal library, plugins, scheduled tasks, and interactive maps with full Urdu RTL support.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

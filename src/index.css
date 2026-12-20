@@ -1,0 +1,224 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Noto Naskh Arabic", system-ui, sans-serif;
+  --font-sans: "DM Sans", "Noto Naskh Arabic", system-ui, -apple-system, sans-serif;
+  --font-urdu: "Noto Naskh Arabic", "DM Sans", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(115, 115, 115, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(115, 115, 115, 0.48);
+}
+
+/* Markdown & Urdu RTL Typography */
+.prose-vela {
+  line-height: 1.75;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.prose-vela p,
+.prose-vela li,
+.prose-vela h1,
+.prose-vela h2,
+.prose-vela h3,
+.prose-vela h4,
+.prose-vela blockquote {
+  unicode-bidi: plaintext;
+}
+
+.prose-vela p {
+  margin-bottom: 0.75rem;
+}
+
+.prose-vela p:last-child {
+  margin-bottom: 0;
+}
+
+.prose-vela h1 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 1rem 0 0.5rem;
+}
+
+.prose-vela h2 {
+  font-size: 1.12rem;
+  font-weight: 600;
+  margin: 0.9rem 0 0.45rem;
+}
+
+.prose-vela h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0.75rem 0 0.35rem;
+}
+
+.prose-vela ul {
+  list-style-type: disc;
+  padding-inline-start: 1.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.prose-vela ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.prose-vela li {
+  margin-bottom: 0.3rem;
+}
+
+.prose-vela a {
+  color: #2563eb;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.dark .prose-vela a {
+  color: #60a5fa;
+}
+
+.prose-vela code:not(pre code) {
+  background: rgba(148, 163, 184, 0.18);
+  padding: 0.12rem 0.38rem;
+  border-radius: 0.375rem;
+  font-size: 0.87em;
+  font-family: var(--font-mono);
+}
+
+.prose-vela pre {
+  position: relative;
+  background: #0f172a;
+  color: #f8fafc;
+  padding: 1rem;
+  padding-top: 2.25rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  direction: ltr;
+  text-align: left;
+  font-size: 0.84rem;
+  font-family: var(--font-mono);
+}
+
+.prose-vela blockquote {
+  padding: 0.65rem 0.95rem;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 0.75rem;
+  color: #475569;
+  margin: 0.75rem 0;
+}
+
+.dark .prose-vela blockquote {
+  color: #cbd5e1;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.prose-vela table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.88em;
+}
+
+.prose-vela th,
+.prose-vela td {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  padding: 0.5rem 0.75rem;
+  text-align: start;
+}
+
+.prose-vela th {
+  background: rgba(148, 163, 184, 0.12);
+  font-weight: 600;
+}
+
+/* Typing indicator animation */
+@keyframes bounceDot {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.typing-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: bounceDot 1.2s infinite ease-in-out both;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* Keep Leaflet map layers below application modals */
+.leaflet-pane,
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 10 !important;
+}
+
+.dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
